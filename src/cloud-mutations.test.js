@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cents,monthDate,mutationRequest,sameCommand} from './cloud-mutations.js';
+test('group prices and balances encode exact integer cents',()=>{assert.equal(cents('0'),0);assert.equal(cents('300.01'),30001);assert.equal(cents('-1.20',{signed:true}),-120);assert.throws(()=>cents(-1));assert.throws(()=>cents('1.001'));assert.throws(()=>cents(0,{zero:false}));assert.throws(()=>cents('999999999999999999'));});
+test('month boundaries are validated',()=>{assert.equal(monthDate('2026-12'),'2026-12-01');assert.throws(()=>monthDate('2026-13'));assert.throws(()=>monthDate('1899-12'));});
+test('mutation request binds account, revision and operation id; retry matches only identical command',()=>{const u='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002';const data={amount_cents:300};const r=mutationRequest(u,'a'.repeat(64),id,'saving_add',data);assert.equal(r.p_expected_user_id,u);assert.equal(r.p_operation_id,id);assert.equal(r.p_revision,'a'.repeat(64));assert.ok(sameCommand(r,'saving_add',{amount_cents:300}));assert.ok(!sameCommand(r,'saving_add',{amount_cents:301}));assert.ok(!sameCommand(r,'payment_add',data));assert.throws(()=>mutationRequest(u,'x',id,'saving_add',data));});

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {decodeLedger} from './cloud-ledger.js';
+import {monthlyCollectionSummary} from './ledger.js';
+const empty=(id='a')=>Object.fromEntries([['user_id',id],...['groups','group_fee_history','students','student_memberships','student_pricing','student_month_rates','payments','expenses','savings','settings','profiles'].map(t=>[t,[]])]);
+const row=x=>({user_id:'a',...x});
+test('new account starts empty, never reads legacy local storage',()=>{const x=decodeLedger(empty(),'a');assert.equal(x.db.groups.length,0);assert.equal(x.db.settings.openingCash,null);});
+test('snapshot rejects wrong user, foreign row and missing tables',()=>{assert.throws(()=>decodeLedger(empty('b'),'a'));const x=empty();x.expenses.push({user_id:'b'});assert.throws(()=>decodeLedger(x,'a'));delete x.payments;assert.throws(()=>decodeLedger(x,'a'));});
+test('snapshot preserves history, partial dues, exemption and signed savings',()=>{const x=empty();x.groups=[row({id:'g',name:'G',fee_cents:30000,archived_month:null})];x.group_fee_history=[row({group_id:'g',effective_month:'2026-10-01',fee_cents:20000}),row({group_id:'g',effective_month:'2026-11-01',fee_cents:30000})];x.students=['s','e'].map(id=>row({id,name:id,group_id:'g',joined_month:'2026-10-01',left_month:null}));x.student_month_rates=[row({student_id:'e',effective_month:'2026-11-01',rate_type:'exempt'})];x.payments=[row({id:'p',student_id:'s',subscription_month:'2026-11-01',paid_on:'2026-12-01',amount_cents:12550,memo:''})];x.savings=[row({id:'m',moved_on:'2026-11-01',amount_cents:-1000,note:''})];const {db}=decodeLedger(x,'a');assert.deepEqual(monthlyCollectionSummary(db,'2026-11'),{due:300,paid:125.5,remaining:174.5});assert.equal(monthlyCollectionSummary(db,'2026-10').due,400);assert.equal(db.payments[0].date,'2026-12-01');assert.equal(db.savings[0].amount,-10);});
+test('invalid cents cannot silently become zero',()=>{const x=empty();x.expenses=[row({amount_cents:'9007199254740992'})];assert.throws(()=>decodeLedger(x,'a'));});

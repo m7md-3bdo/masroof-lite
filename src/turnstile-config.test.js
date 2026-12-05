@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {needsCaptcha,showsCaptcha,captchaOptions} from './turnstile-config.js';
+test('CAPTCHA gates password login, signup and recovery requests, not verified OTP or password update',()=>{for(const s of ['login','signup','reset'])assert.equal(needsCaptcha(s),true);for(const s of ['verify','verify-reset','recovery'])assert.equal(needsCaptcha(s),false);assert.equal(showsCaptcha('verify'),true);assert.equal(showsCaptcha('verify-reset'),true);assert.equal(showsCaptcha('recovery'),false);});
+test('CAPTCHA token is passed as a Supabase option only when supplied',()=>{assert.deepEqual(captchaOptions('abc'),{captchaToken:'abc'});assert.deepEqual(captchaOptions(''),{});});
